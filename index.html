@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Kiểm Toán IT & Báo Cáo Tư Vấn AI</title>
+    <!-- Tailwind CSS qua CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS để đọc file Excel (.xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Marked.js để hiển thị Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        .markdown-body table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+        .markdown-body th, .markdown-body td { border: 1px solid #e5e7eb; padding: 8px 12px; text-align: left; }
+        .markdown-body th { background-color: #f3f4f6; font-weight: bold; }
+        .markdown-body h1 { font-size: 1.5rem; font-weight: bold; margin-top: 1rem; color: #1e3a8a; }
+        .markdown-body h2 { font-size: 1.25rem; font-weight: bold; margin-top: 1rem; color: #1d4ed8; }
+        .markdown-body h3 { font-size: 1.1rem; font-weight: bold; margin-top: 0.75rem; color: #2563eb; }
+        .markdown-body ul { list-style-type: disc; padding-left: 1.5rem; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+    <div class="max-w-6xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">IT Audit & Sales Advisor AI</h1>
+                <p class="text-slate-500 text-sm">Hệ thống thẩm định cấu hình máy tính & Đề xuất giải pháp cho Sếp</p>
+            </div>
+            <!-- Gemini API Key Input -->
+            <div class="w-full md:w-auto">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Gemini API Key:</label>
+                <input type="password" id="apiKey" placeholder="Dán Gemini API Key vào đây..." 
+                       class="w-full md:w-72 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left Panel: Input Form -->
+            <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col gap-4">
+                <h2 class="text-lg font-bold text-slate-800 border-b pb-2">1. Nhập Dữ Liệu Đầu Vào</h2>
+
+                <!-- Upload File -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Upload File Log (.txt) hoặc Excel (.xlsx):</label>
+                    <input type="file" id="fileInput" accept=".txt,.xlsx,.xls" 
+                           class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                </div>
+
+                <!-- Input Context -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Vị trí / Phòng ban:</label>
+                    <input type="text" id="deptInput" placeholder="Ví dụ: Kế toán, Kỹ thuật, Marketing..." 
+                           class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Nhu cầu / Phản ánh của nhân viên:</label>
+                    <textarea id="employeeNeed" rows="3" placeholder="Ví dụ: Mở 30 tab Chrome, chạy Excel nặng bị giật lag, đơ máy..." 
+                              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Mong muốn / Ngân sách của Sếp:</label>
+                    <textarea id="bossGoal" rows="3" placeholder="Ví dụ: Tối ưu chi phí tối đa, ưu tiên nâng cấp không mua máy mới, chạy ổn định 2 năm..." 
+                              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                </div>
+
+                <button id="btnAnalyze" onclick="processAnalysis()" 
+                        class="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg shadow transition flex justify-center items-center gap-2">
+                    <span>Phân Tích & Xuất Báo Cáo</span>
+                </button>
+            </div>
+
+            <!-- Right Panel: Output Report -->
+            <div class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div class="flex justify-between items-center border-b pb-2 mb-4">
+                    <h2 class="text-lg font-bold text-slate-800">2. Kết Quả Thẩm Định & Đề Xuất</h2>
+                    <button onclick="window.print()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded border">In / Xuất PDF</button>
+                </div>
+
+                <!-- Loading State -->
+                <div id="loading" class="hidden text-center py-12">
+                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent mb-2"></div>
+                    <p class="text-slate-500 text-sm">Hệ thống AI đang đóng vai Senior Architect & Sales Director để phân tích...</p>
+                </div>
+
+                <!-- Markdown Result Area -->
+                <div id="reportResult" class="markdown-body min-h-[400px] text-sm text-slate-700">
+                    <p class="text-slate-400 italic text-center py-12">Chưa có dữ liệu. Vui lòng tải file và nhấn "Phân Tích & Xuất Báo Cáo".</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Lưu và khôi phục API Key từ LocalStorage
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) document.getElementById('apiKey').value = savedKey;
+        });
+
+        // Master System Prompt
+        const SYSTEM_PROMPT = `
+Bạn là một Hệ thống AI Kép đảm nhận 2 vai trò đồng thời:
+1. Senior System Architect & Security Auditor: Chuyên gia phân tích sâu về phần cứng, hiệu năng, kiến trúc phần mềm, an toàn thông tin và tính tuân thủ bản quyền doanh nghiệp (License Compliance).
+2. Enterprise Solution Sales Director: Giám đốc tư vấn giải pháp B2B thành thạo phương pháp SPIN Selling, tư vấn dựa trên TCO (Total Cost of Ownership) và ROI (Return on Investment).
+
+Phân tích dữ liệu được cung cấp và xuất báo cáo Markdown theo đúng định dạng sau:
+
+# BÁO CÁO KIỂM TOÁN IT VÀ ĐỀ XUẤT GIẢI PHÁP THIẾT BỊ
+
+## 1. ĐÁNH GIÁ KỸ THUẬT & AN NINH MẠNG (IT AUDIT)
+### a. Tình trạng Phần cứng & Điểm nghẽn Hiệu năng (Hardware Bottleneck)
+| Linh kiện | Thông số chi tiết | Trạng thái / Tải thực tế | Đánh giá Chuyên môn |
+| :--- | :--- | :--- | :--- |
+| **CPU** | [Tên CPU] | [Tải/Thông số] | [Đánh giá xung nhịp, thế hệ, gánh tải] |
+| **RAM** | [Dung lượng / Slots] | [Mức % RAM dùng] | [Đánh giá rủi ro tràn RAM, Swap disk] |
+| **Storage** | [Loại SSD/HDD, Dung lượng] | [Health status] | [Tốc độ đọc/ghi, rủi ro dữ liệu] |
+
+### b. Bản quyền Phần mềm & An toàn Thông tin (Compliance & Security)
+* **Tình trạng Windows & Office:** [Đánh giá loại key, tính hợp pháp, rủi ro bản quyền]
+* **Cảnh báo Bảo mật (Security Vectors):** [KMS hack, phần mềm điều khiển từ xa, lỗ hổng]
+
+---
+
+## 2. ĐÁNH GIÁ MỨC ĐỘ TƯƠNG THÍCH CÔNG VIỆC (FIT-PURPOSE ANALYSIS)
+* **Vị trí & Nhu cầu:** [Phòng ban] - [Nhu cầu nhân viên]
+* **Mức độ đáp ứng:** [Đạt / Không đạt / Thiếu hụt]
+* **Phân tích khoảng trống (Gap Analysis):** [Chỉ ra chính xác lý do máy giật/lag hoặc chưa đáp ứng công việc]
+
+---
+
+## 3. ĐỀ XUẤT GIẢI PHÁP VÀ CHIẾN LƯỢC ĐẦU TƯ (B2B SALES STRATEGY)
+
+### a. Bảng So sánh Phương án Đầu tư
+| Phương án | Hạng mục Xử lý | Chi phí Dự kiến | Ưu điểm (ROI) | Rủi ro / Nhược điểm |
+| :--- | :--- | :--- | :--- | :--- |
+| **Option A (Tối ưu chi phí)** | [Linh kiện cần thay/thêm] | [Thấp] | [Giải quyết nghẽn ngay] | [Tạm thời] |
+| **Option B (Khuyên dùng)** | [Thay mới / Đủ bản quyền] | [Trung bình - Cao] | [Tối ưu năng suất 3-5 năm] | [Cần ngân sách] |
+| **Option C (Giữ nguyên)** | [Không đầu tư] | 0 VNĐ | Không tốn chi phí tức thì | [Tốn chi phí ẩn giật lag] |
+
+### b. Kịch bản Tư vấn Thuyết phục Ban Giám đốc (Executive Summary for CEO)
+* **Góc nhìn Chi phí ẩn (Cost of Inaction):** [Tính toán thời gian nhân viên chờ máy giật lag = số tiền lãng phí]
+* **Góc nhìn Quản trị Rủi ro:** [Rủi ro khi bị phạt bản quyền hoặc lộ dữ liệu]
+* **Khuyến nghị cuối cùng:** [Lựa chọn tối ưu nhất cho mong muốn của Sếp]
+`;
+
+        async function processAnalysis() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const fileInput = document.getElementById('fileInput').files[0];
+            const dept = document.getElementById('deptInput').value.trim();
+            const employeeNeed = document.getElementById('employeeNeed').value.trim();
+            const bossGoal = document.getElementById('bossGoal').value.trim();
+
+            if (!apiKey) {
+                alert("Vui lòng nhập Gemini API Key!");
+                return;
+            }
+            if (!fileInput) {
+                alert("Vui lòng tải lên file log (.txt) hoặc Excel (.xlsx)!");
+                return;
+            }
+
+            localStorage.setItem('gemini_api_key', apiKey);
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('reportResult').innerHTML = '';
+
+            try {
+                // Đọc file Client-side
+                let fileContent = "";
+                if (fileInput.name.endsWith('.xlsx') || fileInput.name.endsWith('.xls')) {
+                    const data = await fileInput.arrayBuffer();
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    fileContent = XLSX.utils.sheet_to_csv(firstSheet);
+                } else {
+                    fileContent = await fileInput.text();
+                }
+
+                // Dựng Payload gửi tới Gemini
+                const userPrompt = `
+[DỮ LIỆU ĐẦU VÀO]
+- RAW FILE LOG/DATA:
+${fileContent}
+
+- PHÒNG BAN: ${dept || 'Chưa cung cấp'}
+- NHU CẦU NHÂN VIÊN: ${employeeNeed || 'Chưa cung cấp'}
+- MONG MUỐN / NGÂN SÁCH SẾP: ${bossGoal || 'Chưa cung cấp'}
+`;
+
+                // Gọi Gemini API trực tiếp từ Trình duyệt
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                        generationConfig: { temperature: 0.2 }
+                    })
+                });
+
+                const json = await response.json();
+                if (json.error) throw new Error(json.error.message);
+
+                const markdownText = json.candidates[0].content.parts[0].text;
+                document.getElementById('reportResult').innerHTML = marked.parse(markdownText);
+
+            } catch (err) {
+                alert("Lỗi xử lý: " + err.message);
+                document.getElementById('reportResult').innerHTML = `<p class="text-red-500">Đã xảy ra lỗi: ${err.message}</p>`;
+            } finally {
+                document.getElementById('loading').classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
